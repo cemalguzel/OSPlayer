@@ -10,6 +10,15 @@ if [ "$platform" != "mac" ]; then
  echo 'Bu kaynak klasörü hedef işletim sisteminde derlenmeli.' >&2
  exit 1
 fi
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+node scripts/prepare-macos-mpv.cjs
+case "$(node -p process.arch)" in
+ arm64) mpv_platform=osx-arm64 ;;
+ x64) mpv_platform=osx-64 ;;
+ *) echo "Desteklenmeyen macOS mimarisi" >&2; exit 1 ;;
+esac
+export OSPLAYER_LIBMPV="$PWD/.build-tools/mpv-$mpv_platform/lib/libmpv.2.dylib"
+node scripts/mpv-dependency-tree.cjs
 npm ci --include=dev
 if [ -z "${NODE_HEADERS:-}" ]; then
  node_version="$(node -p 'process.versions.node')"
