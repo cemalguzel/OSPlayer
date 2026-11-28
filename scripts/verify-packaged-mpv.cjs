@@ -3,8 +3,11 @@ const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:
 if(process.platform!=='darwin')throw Error('Paket kontrolü macOS gerektirir.');
 if(process.versions.electron){
  const addon=require(process.argv[2]);
+ // create() öncesindeki ilk çağrı da yükleyiciyi çalıştırmalı.
  const version=addon.clientApiVersion();
  if(!(version>0))throw Error('MPV API sürümü doğrulanamadı.');
+ if(addon.clientApiVersion()!==version)throw Error('Tekrarlanan MPV sürüm sorgusu tutarsız.');
+ if(typeof addon.errorString(-1)!=='string')throw Error('MPV hata açıklaması okunamadı.');
  console.log('PASS: Paketlenmiş MPV ve bağımlılıkları yüklendi; API sürümü: '+version);
 }else{
  const release=path.resolve(__dirname,'../release');
