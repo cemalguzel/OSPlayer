@@ -9,11 +9,14 @@ module.exports=async context=>{
  if(!expectedArch) throw Error('Desteklenmeyen macOS hedef mimarisi: '+context.arch);
  const source=process.env.OSPLAYER_LIBMPV||['/opt/homebrew/lib/libmpv.2.dylib','/usr/local/lib/libmpv.2.dylib'].find(fs.existsSync);
  if(!source) throw Error('MPV dylib bulunamadı: OSPLAYER_LIBMPV belirtin.');
+ const {assertMacOSCompatibility}=require('./macos-compatibility.cjs');
+ const minimum=process.env.MACOSX_DEPLOYMENT_TARGET||'13.0';
  const seen=new Map();
  function bundle(file){
   file=fs.realpathSync(file);if(seen.has(file))return seen.get(file);
   try { execFileSync('lipo',[file,'-verify_arch',expectedArch]); }
   catch(error) { throw Error('Dylib hedef mimariyi içermiyor veya doğrulanamadı ('+expectedArch+'): '+file,{cause:error}); }
+  assertMacOSCompatibility(execFileSync('otool',['-arch',expectedArch,'-l',file],{encoding:'utf8'}),minimum,file);
   const name=path.basename(file),dest=path.join(root,name);
   if([...seen.values()].includes(name)) throw Error('Dylib dosya adı çakışması: '+name);
   seen.set(file,name);fs.copyFileSync(file,dest);fs.chmodSync(dest,0o755);
