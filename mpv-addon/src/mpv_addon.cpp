@@ -78,13 +78,33 @@ static MpvApi api;
 static void* mpvLibrary = nullptr;
 static void LoadMpv(Napi::Env env) {
 void*& lib = mpvLibrary; if(lib) return;
+std::string details;
 #ifdef __APPLE__
-const char* paths[]={"@executable_path/../Frameworks/libmpv.2.dylib", "/opt/homebrew/lib/libmpv.2.dylib", "/usr/local/lib/libmpv.2.dylib"};
+// Eklenti Contents/Resources içindedir; Electron Helper yolu değişebilir.
+Dl_info location{};
+std::string bundled;
+if(dladdr(reinterpret_cast<void*>(&LoadMpv), &location) && location.dli_fname) {
+    std::string addonPath(location.dli_fname);
+    auto resources=addonPath.rfind("/Contents/Resources/");
+    if(resources!=std::string::npos)
+        bundled=addonPath.substr(0,resources)+"/Contents/Frameworks/libmpv.2.dylib";
+}
+const char* paths[]={bundled.empty()?"@executable_path/../Frameworks/libmpv.2.dylib":bundled.c_str(), "/opt/homebrew/lib/libmpv.2.dylib", "/usr/local/lib/libmpv.2.dylib"};
 #else
 const char* paths[]={"libmpv.so.2", "libmpv.so.1"};
 #endif
-for(auto p:paths) {lib=dlopen(p, RTLD_NOW|RTLD_LOCAL); if(lib) break;}
-if(!lib) throw Napi::Error::New(env,"MPV kütüphanesi bulunamadı. MPV kurulumu gerekli.");
+for(auto p:paths) {
+    dlerror();
+    lib=dlopen(p, RTLD_NOW|RTLD_LOCAL);
+    if(lib) break;
+    const char* reason=dlerror();
+    details+=std::string("\n")+p+": "+(reason?reason:"Bilinmeyen yükleme hatası");
+#ifdef __APPLE__
+    // Paket hatasını geliştirme makinesindeki Homebrew ile gizleme.
+    if(!bundled.empty()) break;
+#endif
+}
+if(!lib) throw Napi::Error::New(env,"Uygulamanın MPV bileşeni yüklenemedi. Uygulama paketini yeniden yükleyin. Ayrıntı: "+details);
 api.mpv_create=reinterpret_cast<decltype(api.mpv_create)>(dlsym(lib,"mpv_create")); if(!api.mpv_create) { dlclose(lib); lib=nullptr; throw Napi::Error::New(env,"MPV API uyumsuz: mpv_create"); }
 api.mpv_initialize=reinterpret_cast<decltype(api.mpv_initialize)>(dlsym(lib,"mpv_initialize")); if(!api.mpv_initialize) { dlclose(lib); lib=nullptr; throw Napi::Error::New(env,"MPV API uyumsuz: mpv_initialize"); }
 api.mpv_terminate_destroy=reinterpret_cast<decltype(api.mpv_terminate_destroy)>(dlsym(lib,"mpv_terminate_destroy")); if(!api.mpv_terminate_destroy) { dlclose(lib); lib=nullptr; throw Napi::Error::New(env,"MPV API uyumsuz: mpv_terminate_destroy"); }
