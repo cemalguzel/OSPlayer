@@ -26,7 +26,8 @@
     "category": "public.app-category.entertainment",
     "artifactName": "OSPlayer_V1.dmg",
     "identity": null,
-    "icon": "buildResources/icon.icns"
+    "icon": "buildResources/icon.icns",
+    "minimumSystemVersion": "13.0"
   },
   "asarUnpack": [
     "**/*.node"
