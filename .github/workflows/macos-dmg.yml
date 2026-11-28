@@ -20,8 +20,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '13.0'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -47,7 +47,7 @@ jobs:
           fi
       - name: Çökme kanıtlarını yükle
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: mpv-tani-${{ matrix.arch }}
           path: diagnostics/
@@ -55,7 +55,7 @@ jobs:
           retention-days: 7
       - name: Özet oluştur
         run: shasum -a 256 release/*.dmg > release/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: osplayer-macos-${{ matrix.arch }}
           path: |
