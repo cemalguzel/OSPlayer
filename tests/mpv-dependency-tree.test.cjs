@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {inspectMpv}=require('../scripts/mpv-dependency-tree.cjs');
 function fixture(fn) {
- const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'mpv-tree-'))));
+ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mpv-tree-')));
  const main=path.join(root,'libmpv.2.dylib'),child=path.join(root,'libchild.dylib');
  fs.writeFileSync(main,'test');fs.writeFileSync(child,'test');
  const state={minimum:'13.0',dep:'@rpath/libchild.dylib',wrongArch:false};
