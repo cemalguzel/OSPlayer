@@ -5,6 +5,7 @@ https://conda.anaconda.org/conda-forge/osx-64/libdav1d7-1.5.5-h9ec13f6_0.conda#6
 https://conda.anaconda.org/conda-forge/osx-64/libdeflate-1.26-hb7db194_0.conda#1e3fa4641e747414de5474380c7febdd92889017e3418ade6af03ee001872320
 https://conda.anaconda.org/conda-forge/osx-64/libcxx-23.1.6-h88b51c2_0.conda#a3c8011337fb36e3972152a2d18eaea0923dc4a67868f76c46792da7fbcb82f2
 https://conda.anaconda.org/conda-forge/osx-64/libexpat-2.11.0-h3332baf_0.conda#865e6651370587a36e49e9bff35f35c4dd78a094f8482a7705de68d785e76943
+https://conda.anaconda.org/conda-forge/osx-64/expat-2.11.0-h3332baf_0.conda#d9e2ad828eca5caa264a6d5189c7ea4518cdcda624602b13cc4e0ec1c7b9ac5e
 https://conda.anaconda.org/conda-forge/osx-64/libiconv-1.18-h4ae439b_3.conda#2389e03a58ed0f5e8f2469eb4d4ba80d0af378b38854ae5eee65e5b641244082
 https://conda.anaconda.org/conda-forge/osx-64/liblzma-5.8.3-hbb4bfdb_1.conda#7915dac7c71c208e40e716e2f6d3eff41a8d5584e0e7c2d46f9bf9bd5f9aa739
 https://conda.anaconda.org/conda-forge/osx-64/libzlib-1.3.2-hbb4bfdb_3.conda#b2dba286dd6632292b12296e761193b5ef9fb0eaeecaa481f5ba9af72c0c18e1
