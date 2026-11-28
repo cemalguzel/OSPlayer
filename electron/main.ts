@@ -159,6 +159,8 @@ function createMainWindow() {
     });
 }
 
+let latestOverlayState: unknown = null;
+
 function ensureOverlayWindow() {
     if (!mainWindow) return;
     if (!overlayWindow || overlayWindow.isDestroyed()) {
@@ -186,6 +188,12 @@ function ensureOverlayWindow() {
             },
         });
         overlayWindow.setMenu(null);
+        const overlay = overlayWindow;
+        overlay.webContents.on('did-finish-load', () => {
+            if (!overlay.isDestroyed() && latestOverlayState !== null) {
+                overlay.webContents.send('overlay:state', latestOverlayState);
+            }
+        });
         loadInto(overlayWindow, '/overlay');
         // alwaysOnTop KULLANMA: sahipli (owned) pencere zaten ana pencerenin
         // üstünde durur ve onunla birlikte arkaya geçer. alwaysOnTop ise (her
@@ -245,7 +253,15 @@ function syncVideoBounds() {
     }
 }
 
-async function ensureMpv(): Promise<void> {
+let mpvStarting: Promise<void> | null = null;
+
+function ensureMpv(): Promise<void> {
+    if (mpvStarting) return mpvStarting;
+    mpvStarting = startMpv().finally(() => { mpvStarting = null; });
+    return mpvStarting;
+}
+
+async function startMpv(): Promise<void> {
     ensureOverlayWindow();
     if (mpv?.isRunning) return;
 
@@ -470,6 +486,7 @@ function registerIpc() {
     // ── Overlay durumu ───────────────────────────────
     ipcMain.on('overlay:update', (_e, state: any) => {
         logIpc('overlay:update', [state]);
+        latestOverlayState = state;
         overlayWindow?.webContents.send('overlay:state', state);
         if (overlayWindow && state && typeof state === 'object') {
             if (state.visible && (state.showInfoBar || state.menu)) {
