@@ -6,6 +6,21 @@ function verifySymbols(output){
   if(!lines.some(line=>/\b[tT]\s/.test(line))||lines.some(line=>/\bU\s/.test(line))) throw Error('Derlenen MPV simgesi eksik veya çözümlenmemiş: '+symbol);
  }
 }
+function verifyDependencies(prefix,env,run=execFileSync){
+ for(const dependency of ['expat','fontconfig','libass']){
+  try{
+   const options={env,encoding:'utf8',stdio:['ignore','pipe','pipe']};
+   const directory=run('pkg-config',['--variable=pcfiledir',dependency],options).trim();
+   const relative=path.relative(fs.realpathSync(prefix),fs.realpathSync(directory));
+   if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)) throw Error('Metaveri hedef önek dışında: '+directory);
+   const version=run('pkg-config',['--modversion',dependency],options).trim();
+   run('pkg-config',['--cflags','--libs',dependency],options);
+   console.log('MPV bağımlılığı doğrulandı: '+dependency+' '+version);
+  }catch(error){
+   throw Error('MPV derleme bağımlılığı çözülemedi: '+dependency+'; önek: '+prefix+'; '+(error.stderr?.toString().trim()||error.message));
+  }
+ }
+}
 function buildLibmpv({prefix,work},run=execFileSync){
  if(process.platform!=='darwin') throw Error('MPV kaynak derlemesi macOS/Xcode gerektirir.');
  const archive=path.join(work,'mpv-source.tar.gz'),source=path.join(work,'mpv-'+version),build=path.join(work,'mpv-source-build'),venv=path.join(work,'mpv-build-venv');
@@ -21,7 +36,9 @@ function buildLibmpv({prefix,work},run=execFileSync){
  const env={...process.env,MACOSX_DEPLOYMENT_TARGET:'13.0',SDKROOT:sdk,
   CC:'clang',CXX:'clang++',CFLAGS:'-mmacosx-version-min=13.0',CXXFLAGS:'-mmacosx-version-min=13.0',LDFLAGS:'-mmacosx-version-min=13.0',
   PATH:path.join(venv,'bin')+path.delimiter+process.env.PATH,
-  PKG_CONFIG_PATH:path.join(prefix,'lib/pkgconfig'),PKG_CONFIG_LIBDIR:path.join(prefix,'lib/pkgconfig')};
+  PKG_CONFIG_PATH:[path.join(prefix,'lib/pkgconfig'),path.join(prefix,'share/pkgconfig')].join(path.delimiter),
+  PKG_CONFIG_LIBDIR:[path.join(prefix,'lib/pkgconfig'),path.join(prefix,'share/pkgconfig')].join(path.delimiter)};
+ verifyDependencies(prefix,env,run);
  const meson=path.join(venv,'bin/meson');
  invoke(meson,['setup',build,source,'--prefix='+prefix,'--libdir=lib','--buildtype=release','--wrap-mode=nodownload',
   '-Dauto_features=disabled','-Dlibmpv=true','-Dcplayer=false','-Dcocoa=enabled','-Dcoreaudio=enabled','-Dgl=enabled','-Dgl-cocoa=enabled','-Dvideotoolbox-gl=enabled','-Dswift-build=disabled','-Dbuild-date=false','-Db_lundef=true'],{env});
@@ -34,4 +51,4 @@ function buildLibmpv({prefix,work},run=execFileSync){
  verifySymbols(run('nm',['-arch',process.arch==='arm64'?'arm64':'x86_64',library],{encoding:'utf8'}));
  fs.writeFileSync(path.join(work,'mpv-source-build.json'),JSON.stringify({version,sha256,architecture:process.arch,deploymentTarget:'13.0',library},null,2)+'\n');
 }
-module.exports={buildLibmpv,verifySymbols};
+module.exports={buildLibmpv,verifySymbols,verifyDependencies};
