@@ -32,6 +32,7 @@
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #import <OpenGL/gl.h>
+#import <OpenGL/OpenGL.h>
 #import <dispatch/dispatch.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
@@ -148,7 +149,12 @@ static void* GetGL(void*, const char* name) {
     dispatch_source_set_timer(frameTimer,dispatch_time(DISPATCH_TIME_NOW,0),NSEC_PER_SEC/60,NSEC_PER_MSEC);
     dispatch_source_set_event_handler(frameTimer,^{
         @autoreleasepool {
-        if(!renderer || pixelWidth<1 || pixelHeight<1) return;
+        CGLContextObj context=[[self openGLContext] CGLContextObj];
+        CGLLockContext(context);
+        if(!renderer || pixelWidth<1 || pixelHeight<1) {
+            CGLUnlockContext(context);
+            return;
+        }
         [[self openGLContext] makeCurrentContext];
         mpv_opengl_fbo fbo={0,pixelWidth,pixelHeight,0};
         int flip=1;
@@ -156,20 +162,30 @@ static void* GetGL(void*, const char* name) {
         renderFrame(renderer,params);
         [[self openGLContext] flushBuffer];
         [NSOpenGLContext clearCurrentContext];
+        CGLUnlockContext(context);
         }
     });
     dispatch_resume(frameTimer);
+}
+- (void)update {
+    // Cocoa'nın taşıma/boyutlandırma güncellemeleri de çizimle eşgüdümlenir.
+    NSAssert([NSThread isMainThread], @"OpenGL yüzeyi ana iş parçacığında güncellenmeli.");
+    CGLContextObj context=[[self openGLContext] CGLContextObj];
+    CGLLockContext(context);
+    [super update];
+    CGLUnlockContext(context);
 }
 - (void)drawRect:(NSRect)dirty {
     // Cocoa ölçüleri yalnız ana iş parçacığında okunur. Retina fiziksel pikseli korunur.
     NSRect pixels=[self convertRectToBacking:[self bounds]];
     int width=(int)pixels.size.width, height=(int)pixels.size.height;
-    dispatch_async(renderQueue,^{
-        [[self openGLContext] makeCurrentContext];
-        [[self openGLContext] update];
-        pixelWidth=width; pixelHeight=height;
-        [NSOpenGLContext clearCurrentContext];
-    });
+    // Pencereye bağlı update arka plan kuyruğuna gönderilemez.
+    // CGL kilidi güncelleme ve kare çiziminin aynı anda çalışmasını engeller.
+    CGLContextObj context=[[self openGLContext] CGLContextObj];
+    CGLLockContext(context);
+    [self update];
+    pixelWidth=width; pixelHeight=height;
+    CGLUnlockContext(context);
 }
 - (void)stopFrames {
     if(frameTimer) {
@@ -180,9 +196,12 @@ static void* GetGL(void*, const char* name) {
     // Kuyruktaki son kare bitmeden renderer veya NSView serbest bırakılmaz.
     if(renderQueue) dispatch_sync(renderQueue,^{
         if(renderer) {
+            CGLContextObj context=[[self openGLContext] CGLContextObj];
+            CGLLockContext(context);
             [[self openGLContext] makeCurrentContext];
             renderFree(renderer); renderer=nullptr;
             [NSOpenGLContext clearCurrentContext];
+            CGLUnlockContext(context);
         }
     });
 }
@@ -204,11 +223,14 @@ static void AttachRenderer(mpv_handle* h,Napi::Env env) {
     OSPlayerVideoView* view=activeView;
     __block int error=0;
     dispatch_sync(view->renderQueue,^{
+        CGLContextObj context=[[view openGLContext] CGLContextObj];
+        CGLLockContext(context);
         [[view openGLContext] makeCurrentContext];
         mpv_opengl_init_params gl={GetGL,nullptr};
         mpv_render_param params[]={{MPV_RENDER_PARAM_API_TYPE,(void*)MPV_RENDER_API_TYPE_OPENGL},{MPV_RENDER_PARAM_OPENGL_INIT_PARAMS,&gl},{MPV_RENDER_PARAM_INVALID,nullptr}};
         error=renderCreate(&view->renderer,h,params);
         [NSOpenGLContext clearCurrentContext];
+        CGLUnlockContext(context);
     });
     if(error<0) throw Napi::Error::New(env,std::string("MPV OpenGL başlatılamadı: ")+mpv_error_string(error));
     renderedViews[h]=view; [view startFrames]; [view setNeedsDisplay:YES];
