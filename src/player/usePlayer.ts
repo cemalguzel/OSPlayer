@@ -146,7 +146,9 @@ export function usePlayer(regionRef: React.RefObject<HTMLElement | null>, active
     useEffect(() => {
         if (!active) return;
         globalActivePlayerId = id;
-        void bridge().player.show();
+        void bridge().player.show().catch((error: unknown) => {
+            setState(s => ({ ...s, buffering: false, error: error instanceof Error ? error.message : 'MPV başlatılamadı.' }));
+        });
         return () => {
             // Ekrandan çıkışta MPV'yi DAİMA kapat (arka planda bağlantı kalmasın).
             // Eskiden `globalActivePlayerId === id` kapısı vardı; başka bir
@@ -160,8 +162,12 @@ export function usePlayer(regionRef: React.RefObject<HTMLElement | null>, active
         globalActivePlayerId = id;
         setState((s) => ({ ...INITIAL, volume: s.volume, muted: s.muted }));
         // MPV'nin hazır olmasını bekle, sonra URL'yi yükle
-        await bridge().player.show();
-        await bridge().mpv.load(url);
+        try {
+            await bridge().player.show();
+            await bridge().mpv.load(url);
+        } catch (error) {
+            setState(s => ({ ...s, buffering: false, error: error instanceof Error ? error.message : 'MPV yayını açamadı.' }));
+        }
     }, [id]);
 
     const cmd = useCallback((c: unknown[]) => bridge().mpv.command(c), []);
