@@ -1,3 +1,4 @@
+#include <cstdlib>
 /**
  * mpv_addon.cpp  —  N-API (node-addon-api) wrapper for libmpv-2.dll
  *
@@ -89,7 +90,9 @@ if(dladdr(reinterpret_cast<void*>(&LoadMpv), &location) && location.dli_fname) {
     if(resources!=std::string::npos)
         bundled=addonPath.substr(0,resources)+"/Contents/Frameworks/libmpv.2.dylib";
 }
-const char* paths[]={bundled.empty()?"@executable_path/../Frameworks/libmpv.2.dylib":bundled.c_str(), "/opt/homebrew/lib/libmpv.2.dylib", "/usr/local/lib/libmpv.2.dylib"};
+// Paketlenmiş uygulama ortam değişkenini kabul etmez. Geliştirme testi aynı kilitli kütüphaneyi kullanır.
+const char* configured=std::getenv("OSPLAYER_LIBMPV");
+const char* paths[]={!bundled.empty()?bundled.c_str():(configured&&*configured?configured:"@executable_path/../Frameworks/libmpv.2.dylib")};
 #else
 const char* paths[]={"libmpv.so.2", "libmpv.so.1"};
 #endif
