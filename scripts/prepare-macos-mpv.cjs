@@ -23,4 +23,6 @@ fs.rmSync(prefix,{recursive:true,force:true});
 run(path.join(manager,'bin/micromamba'),['create','--yes','--no-rc','--root-prefix',path.join(work,'mamba-root'),'--prefix',prefix,'--file',lock,'--safety-checks','enabled'],{stdio:'inherit',env:{...process.env,CONDA_OVERRIDE_OSX:'13.0'}});
 const library=path.join(prefix,'lib/libmpv.2.dylib');
 if(!fs.existsSync(library)) throw Error('Kilitli MPV paketinde libmpv.2.dylib bulunamadı.');
-console.log('Kilitli MPV hazır: '+library);
+// Hazır libmpv kullanılmaz; yalnız kilitli bağımlılıkları kaynak derlemesine sağlar.
+require('./build-macos-libmpv.cjs').buildLibmpv({prefix,work});
+console.log('Kaynaktan derlenen MPV hazır: '+library);
