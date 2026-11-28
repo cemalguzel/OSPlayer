@@ -5,7 +5,7 @@ test('paketlenen dylib yol değişikliğinden sonra imzalanır ve doğrulanır',
   const source=path.join(temp,'libmpv.2.dylib');fs.writeFileSync(source,'izole test');
   const calls=[],module={exports:{}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../scripts/bundle-macos.cjs'),'utf8'),{
-   module,process:{platform:'darwin',env:{OSPLAYER_LIBMPV:source}},require:name=>name==='node:child_process'?{execFileSync:(cmd,args)=>{calls.push([cmd,...args]);return cmd==='otool'?source+':\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n':'';}}:require(name)
+   module,process:{platform:'darwin',env:{OSPLAYER_LIBMPV:source}},require:name=>name==='./macos-compatibility.cjs'?require('../scripts/macos-compatibility.cjs'):name==='node:child_process'?{execFileSync:(cmd,args)=>{calls.push([cmd,...args]);return cmd==='otool'&&args.includes('-l')?'Load command 1\n cmd LC_BUILD_VERSION\n platform 1\n minos 13.0\n':cmd==='otool'?source+':\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n':'';}}:require(name)
   });
   await module.exports({appOutDir:temp,arch:3,packager:{appInfo:{productFilename:'OS Player'}}});
   assert.ok(fs.existsSync(path.join(temp,'OS Player.app/Contents/Frameworks/libmpv.2.dylib')));
