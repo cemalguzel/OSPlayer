@@ -25,3 +25,5 @@ npm run build:native
 node --test tests/*.test.cjs
 node scripts/smoke-macos-mpv.cjs
 node node_modules/electron-builder/out/cli/cli.js --config electron-builder.platform.json --"$platform" --"$(node -p process.arch)" --publish never
+
+node scripts/verify-packaged-mpv.cjs
