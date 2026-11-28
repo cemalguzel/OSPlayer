@@ -313,12 +313,14 @@ static void Destroy(const Napi::CallbackInfo& info) {
 
 // clientApiVersion() → number
 static Napi::Value ClientApiVersion(const Napi::CallbackInfo& info) {
+    LoadMpv(info.Env());
     unsigned long v = mpv_client_api_version();
     return Napi::Number::New(info.Env(), static_cast<double>(v));
 }
 
 // errorString(code) → string
 static Napi::Value ErrorString(const Napi::CallbackInfo& info) {
+    LoadMpv(info.Env());
     int code = info[0].As<Napi::Number>().Int32Value();
     return Napi::String::New(info.Env(), mpv_error_string(code));
 }
