@@ -7,6 +7,7 @@ import { contextBridge, ipcRenderer } from 'electron';
  */
 const api = {
     advertising: {
+        listening: () => ipcRenderer.send('advertising:listening'),
         context: (state: unknown) => ipcRenderer.send('advertising:context', state),
         ready: () => ipcRenderer.send('advertising:ready'),
         action: (state: string) => ipcRenderer.send('advertising:action', state),
