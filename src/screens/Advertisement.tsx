@@ -26,6 +26,7 @@ export default function AdvertisementScreen(){
  document.body.style.background='transparent';document.documentElement.style.background='transparent';
  const off=window.osplayer.onEvent('advertising:payload',p=>setPayload(p as typeof payload));
  const show=window.osplayer.onEvent('advertising:show',()=>{setVisible(true);void video.current?.play().catch(()=>window.osplayer.advertising.action('error'));});
+ window.osplayer.advertising.listening();
  return ()=>{off();show();video.current?.pause();};},[]);
  useEffect(()=>{if(payload?.ad.type==='ticker')window.osplayer.advertising.ready();},[payload]);
  if(!payload)return null;const {ad,data}=payload;const closeable=ad.type==='video'||(ad.type==='center'&&ad.media_mime!=='image/gif');
