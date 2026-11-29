@@ -277,6 +277,11 @@ function VodPlayer({ title, url, positionKey, startAt, isSeries, hasNext, onNext
         }, HIDE_AFTER_MS);
     }, []);
 
+    useEffect(() => {
+        window.addEventListener('player-poke', poke);
+        return () => window.removeEventListener('player-poke', poke);
+    }, [poke]);
+
     const savePos = useCallback(() => {
         const s = stateRef.current;
         if (s.durationSecs <= 0 || s.positionSecs <= 5) return;
