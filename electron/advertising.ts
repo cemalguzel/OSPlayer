@@ -5,12 +5,13 @@ import { eligible, mediaBounds, validAd, Ad, AdContext, PANEL_BASE } from './ad-
 // Aynı panel sözleşmesi; medya başlıkları yalnız bu kökene gönderilir.
 export const AD_PANEL=PANEL_BASE;
 export function installAdvertising(main: BrowserWindow, preload: string, load: (win:BrowserWindow,hash:string)=>void,
- device:()=>{mac:string;deviceKey:string}, userAgent:string) {
+ device:()=>{mac:string;deviceKey:string}, userAgent:string, restoreVideo:()=>void=()=>{}) {
+ const macOS=process.platform==='darwin';
  let context:AdContext={screen:'none',fullscreen:false,controls:true};
  let active:{ad:Ad;impression:string;window:BrowserWindow;started:boolean;data?:string;accepting?:boolean}|null=null;
  let busy=false, disposed=false; const last=new Map<string,number>();
  let abort:AbortController|null=null, timer:ReturnType<typeof setTimeout>|undefined;
- const foreground=()=>!disposed&&!main.isDestroyed()&&main.isVisible()&&!main.isMinimized()&&main.isFocused();
+ const presentable=()=>!disposed&&!main.isDestroyed()&&main.isVisible()&&!main.isMinimized();
  const key=(a:Ad)=>`${a.id}:${a.version}`;
  const headers=()=>{const d=device();return {'x-device-mac':d.mac,'x-device-key':d.deviceKey,'User-Agent':userAgent};};
  async function request(url:string,body?:unknown,binary=false): Promise<any> {
@@ -25,11 +26,11 @@ export function installAdvertising(main: BrowserWindow, preload: string, load: (
  return request(`${AD_PANEL}/api/device/advertisements/events`,{delivery_id:a.ad.delivery_id,impression_id:a.impression,state});
  }
  function finish(state='closed') {
- const a=active;active=null;clearTimeout(timer);if(a){last.set(key(a.ad),Date.now());if(last.size>300)last.delete(last.keys().next().value!);if(!a.window.isDestroyed())a.window.destroy();void event(a,state).catch(()=>{});}
+ const a=active;active=null;clearTimeout(timer);if(a){last.set(key(a.ad),Date.now());if(last.size>300)last.delete(last.keys().next().value!);if(!a.window.isDestroyed()){a.window.hide();a.window.destroy();}if(!main.isDestroyed()){main.webContents.invalidate();restoreVideo();}void event(a,state).catch(()=>{});}
  }
  function position(){if(active&&!main.isDestroyed())active.window.setBounds(mediaBounds(active.ad,main.getContentBounds()));}
  async function poll(){
- if(busy||!foreground()||context.screen==='none')return;busy=true;
+ if(busy||!presentable()||context.screen==='none')return;busy=true;
  try {
  const res=await request(`${AD_PANEL}/api/device/advertisements`);
  const ads:Array<Ad>=Array.isArray(res.advertisements)?res.advertisements.filter(validAd):[];
@@ -56,9 +57,17 @@ export function installAdvertising(main: BrowserWindow, preload: string, load: (
  if(ad.media_sha256&&createHash('sha256').update(media.bytes).digest('hex')!==ad.media_sha256)throw Error('Medya doğrulanamadı');
  a.data=`data:${media.mime};base64,${media.bytes.toString('base64')}`;
  }
- if(!foreground()||!eligible(ad,context))return;
- a.window=new BrowserWindow({parent:main,...mediaBounds(ad,main.getContentBounds()),frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}});
- active=a;a.window.setMenu(null);a.window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+ if(!presentable()||!eligible(ad,context))return;
+ a.window=new BrowserWindow({...(macOS?{type:'panel'}:{parent:main}),backgroundColor:'#00000000',movable:false,...mediaBounds(ad,main.getContentBounds()),frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,fullscreen:false,fullscreenable:false,maximizable:false,hasShadow:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}});
+ active=a;a.window.setMenu(null);
+ if(macOS){
+  // Bağımsız NSPanel ana oynatıcıyı tam ekran Space geçişine sokmaz.
+  a.window.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
+  a.window.setAlwaysOnTop(main.isFocused(),'floating');
+ }
+ // Reklam kendi tam ekran alanını oluşturmaz; yalnız hesaplanan şeridi kaplar.
+ a.window.on('enter-full-screen',()=>{if(!a.window.isDestroyed())a.window.setFullScreen(false);});
+ a.window.on('leave-full-screen',position);a.window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  a.window.webContents.on('will-navigate',e=>e.preventDefault());
  // React dinleyicisi kurulmadan gönderilen tek seferlik yükleme olayı kaybolabilir.
  // İçerik yalnız renderer dinlemeye başladığını bildirdiğinde gönderilir.
@@ -76,15 +85,22 @@ export function installAdvertising(main: BrowserWindow, preload: string, load: (
  const onReady=async(e:Electron.IpcMainEvent)=>{
  const a=active;if(!a||e.sender!==a.window.webContents||a.started||a.accepting)return;a.accepting=true;
  try{const reply=await event(a,'started');if(active!==a)return;
- if(reply.accepted!==true||!foreground()||!eligible(a.ad,context)){finish();return;}
- a.started=true;clearTimeout(timer);position();a.window.showInactive();a.window.moveTop();a.window.webContents.send('advertising:show');
+ if(reply.accepted!==true||!presentable()||!eligible(a.ad,context)){finish();return;}
+ a.started=true;clearTimeout(timer);position();a.window.showInactive();position();a.window.moveTop();a.window.webContents.send('advertising:show');
  const closeable=a.ad.type==='video'||(a.ad.type==='center'&&a.ad.media_mime!=='image/gif');if(!closeable)a.window.setIgnoreMouseEvents(true,{forward:true});
  timer=setTimeout(()=>finish('completed'),Math.min(86400,Number(a.ad.duration))*1000);
  }catch{if(active===a)finish('error');}
  };
  const onAction=(e:Electron.IpcMainEvent,state:string)=>{if(active&&e.sender===active.window.webContents&&['closed','completed','error'].includes(state))finish(state);};
  ipcMain.on('advertising:listening',onListening);ipcMain.on('advertising:context',onContext);ipcMain.on('advertising:ready',onReady);ipcMain.on('advertising:action',onAction);
- const blur=()=>{abort?.abort();finish();};main.on('blur',blur);main.on('minimize',blur);main.on('focus',()=>void poll());main.on('move',position);main.on('resize',position);
- const interval=setInterval(()=>{if(active&&(!foreground()||!eligible(active.ad,context)))finish();else if(active?.started)active.window.moveTop();void poll();},5000);
+ // Masaüstüne tıklamak gösterimi bitirmez. Gizleme/küçültme ise bitirir.
+ const suspend=()=>{abort?.abort();finish();};
+ main.on('minimize',suspend);main.on('hide',suspend);
+ main.on('blur',()=>{if(macOS&&active)active.window.setAlwaysOnTop(false);});
+ main.on('focus',()=>{if(macOS&&active)active.window.setAlwaysOnTop(true,'floating');void poll();});main.on('restore',()=>void poll());main.on('show',()=>void poll());
+ main.on('move',position);main.on('resize',position);
+ main.on('enter-full-screen',position);main.on('leave-full-screen',position);
+ main.on('maximize',position);main.on('unmaximize',position);
+ const interval=setInterval(()=>{if(active&&(!presentable()||!eligible(active.ad,context)))finish();else if(active?.started&&main.isFocused())active.window.moveTop();void poll();},5000);
  main.once('closed',()=>{disposed=true;abort?.abort();finish();clearInterval(interval);ipcMain.removeListener('advertising:listening',onListening);ipcMain.removeListener('advertising:context',onContext);ipcMain.removeListener('advertising:ready',onReady);ipcMain.removeListener('advertising:action',onAction);});
 }
