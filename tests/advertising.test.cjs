@@ -12,3 +12,5 @@ for(const [width,height] of [[1280,720],[1920,1080],[800,600]])test('tam alt gen
 test('özel yüzde ve köşe',()=>{const b=mediaBounds({...base,position:'top_right',width_percent:20,height_percent:30},{x:0,y:0,width:1000,height:600});assert.equal(b.width,200);assert.equal(b.x,800);assert.equal(b.y,0);});
 test('özgün boyut aşılmaz',()=>{const b=mediaBounds({...base,media_width:100,media_height:100,sizing_mode:'natural'},{x:0,y:0,width:1920,height:1080});assert.equal(b.width,100);});
 test('bilinmeyen ekran ve veri',()=>{assert(!eligible(base,{screen:'settings',fullscreen:true,controls:false}));assert(!validAd({...base,duration:-1}));assert(validAd(base));});
+
+test('konumsuz alt GIF alt kenara yerleşir',()=>{const b=mediaBounds({...base,type:'bottom',media_mime:'image/gif'},{x:100,y:50,width:1920,height:1080});assert.equal(b.x,100);assert.equal(b.width,1920);assert.equal(b.y+b.height,1130);});
