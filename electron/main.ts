@@ -175,6 +175,7 @@ function ensureOverlayWindow() {
             // BAŞKA uygulamaların üstünde yüzmez. Video alanına syncVideoBounds ile
             // birebir hizalanır.
             parent: mainWindow,
+            fullscreenable: false,
             frame: false,
             show: false,
             transparent: true,
@@ -192,6 +193,13 @@ function ensureOverlayWindow() {
             },
         });
         overlayWindow.setMenu(null);
+        if (process.platform === 'darwin') {
+            // Bilgi çubuğu gizliyken de video tıklaması bu katmana ulaşmalı.
+            overlayWindow.setIgnoreMouseEvents(false);
+            overlayWindow.setVisibleOnAllWorkspaces(true, {
+                visibleOnFullScreen: true, skipTransformProcessType: true,
+            });
+        }
         const overlay = overlayWindow;
         overlay.webContents.on('did-finish-load', () => {
             if (!overlay.isDestroyed() && latestOverlayState !== null) {
@@ -493,7 +501,7 @@ function registerIpc() {
         latestOverlayState = state;
         overlayWindow?.webContents.send('overlay:state', state);
         if (overlayWindow && state && typeof state === 'object') {
-            if (state.visible && (state.showInfoBar || state.menu)) {
+            if (state.visible && (process.platform === 'darwin' || state.showInfoBar || state.showControls || state.menu)) {
                 overlayWindow.setIgnoreMouseEvents(false);
             } else {
                 overlayWindow.setIgnoreMouseEvents(true, { forward: true });
