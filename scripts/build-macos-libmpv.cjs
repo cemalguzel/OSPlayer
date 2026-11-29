@@ -1,5 +1,19 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
 const version='0.41.0',sha256='ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209';
+function ensureLoaderRpath(library,run=execFileSync){
+ const options={encoding:'utf8',stdio:['ignore','pipe','pipe']};
+ const readPaths=()=>run('otool',['-l',library],options).split(/Load command \d+/)
+  .filter(block=>/cmd LC_RPATH\b/.test(block))
+  .map(block=>block.match(/\bpath (.+) \(offset /)?.[1]);
+ // Meson kurulumda derleme rpath'lerini silebilir; kurulan dosyayı düzelt.
+ // Bu yol aynı klasördeki kilitli geçişli bağımlılıklar için de geçerlidir.
+ if(!readPaths().includes('@loader_path')){
+  run('install_name_tool',['-add_rpath','@loader_path',library],options);
+  if(!readPaths().includes('@loader_path')) throw Error('MPV yerel bağımlılık arama yolu kaydedilemedi: '+library);
+  run('codesign',['--force','--sign','-','--timestamp=none',library],options);
+ }
+ run('codesign',['--verify','--strict',library],options);
+}
 function verifySymbols(output){
  for(const symbol of ['_cfstr_from_cstr','_cfstr_get_cstr']){
   const lines=output.split('\n').filter(line=>line.trim().endsWith(' '+symbol));
@@ -63,7 +77,8 @@ function buildLibmpv({prefix,work},run=execFileSync){
  invoke(meson,['install','-C',build,'--no-rebuild'],{env});
  const library=path.join(prefix,'lib/libmpv.2.dylib');
  if(!fs.existsSync(library)) throw Error('Kaynaktan derlenen libmpv.2.dylib bulunamadı.');
+ ensureLoaderRpath(library,run);
  verifySymbols(run('nm',['-arch',process.arch==='arm64'?'arm64':'x86_64',library],{encoding:'utf8'}));
  fs.writeFileSync(path.join(work,'mpv-source-build.json'),JSON.stringify({version,sha256,architecture:process.arch,deploymentTarget:'13.0',library},null,2)+'\n');
 }
-module.exports={buildLibmpv,verifySymbols,verifyDependencies,isolateSwiftHeaders};
+module.exports={buildLibmpv,verifySymbols,verifyDependencies,isolateSwiftHeaders,ensureLoaderRpath};
