@@ -21,7 +21,7 @@ declare global {
     }
 
     interface OsPlayerBridge {
-        advertising: {context:(state:unknown)=>void;ready:()=>void;action:(state:string)=>void};
+        advertising: {listening:()=>void;context:(state:unknown)=>void;ready:()=>void;action:(state:string)=>void};
         http: {
             request: (req: {
                 url: string;
