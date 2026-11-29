@@ -57,15 +57,22 @@ export function installAdvertising(main: BrowserWindow, preload: string, load: (
  a.data=`data:${media.mime};base64,${media.bytes.toString('base64')}`;
  }
  if(!foreground()||!eligible(ad,context))return;
- a.window=new BrowserWindow({parent:main,...mediaBounds(ad,main.getContentBounds()),frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ a.window=new BrowserWindow({parent:main,...mediaBounds(ad,main.getContentBounds()),frame:false,transparent:true,show:false,focusable:false,skipTaskbar:true,resizable:false,hasShadow:false,webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}});
  active=a;a.window.setMenu(null);a.window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  a.window.webContents.on('will-navigate',e=>e.preventDefault());
- a.window.webContents.once('did-finish-load',()=>a.window.webContents.send('advertising:payload',{ad,data:a.data}));
+ // React dinleyicisi kurulmadan gönderilen tek seferlik yükleme olayı kaybolabilir.
+ // İçerik yalnız renderer dinlemeye başladığını bildirdiğinde gönderilir.
+ a.window.webContents.on('did-fail-load',(_event,code,_description,_url,isMainFrame)=>{if(isMainFrame&&active===a){console.warn('[Reklam] Arayüz yüklenemedi',code);finish('error');}});
+ a.window.webContents.on('render-process-gone',()=>{if(active===a){console.warn('[Reklam] Arayüz işlemi kapandı');finish('error');}});
  load(a.window,'/advertisement');
  timer=setTimeout(()=>{if(active===a)finish('error');},20000);
- }catch{if(active)finish('error');}finally{busy=false;}
+ }catch{console.warn('[Reklam] Hazırlama veya panel isteği başarısız');if(active)finish('error');}finally{busy=false;}
  }
  const onContext=(e:Electron.IpcMainEvent,c:AdContext)=>{if(e.sender!==main.webContents||!c||typeof c.screen!=='string')return;context={screen:c.screen,fullscreen:!!c.fullscreen,controls:!!c.controls};if(active&&!eligible(active.ad,context))finish();void poll();};
+ const onListening=(e:Electron.IpcMainEvent)=>{
+ const a=active;if(!a||e.sender!==a.window.webContents)return;
+ a.window.webContents.send('advertising:payload',{ad:a.ad,data:a.data});
+ };
  const onReady=async(e:Electron.IpcMainEvent)=>{
  const a=active;if(!a||e.sender!==a.window.webContents||a.started||a.accepting)return;a.accepting=true;
  try{const reply=await event(a,'started');if(active!==a)return;
@@ -76,8 +83,8 @@ export function installAdvertising(main: BrowserWindow, preload: string, load: (
  }catch{if(active===a)finish('error');}
  };
  const onAction=(e:Electron.IpcMainEvent,state:string)=>{if(active&&e.sender===active.window.webContents&&['closed','completed','error'].includes(state))finish(state);};
- ipcMain.on('advertising:context',onContext);ipcMain.on('advertising:ready',onReady);ipcMain.on('advertising:action',onAction);
+ ipcMain.on('advertising:listening',onListening);ipcMain.on('advertising:context',onContext);ipcMain.on('advertising:ready',onReady);ipcMain.on('advertising:action',onAction);
  const blur=()=>{abort?.abort();finish();};main.on('blur',blur);main.on('minimize',blur);main.on('focus',()=>void poll());main.on('move',position);main.on('resize',position);
  const interval=setInterval(()=>{if(active&&(!foreground()||!eligible(active.ad,context)))finish();else if(active?.started)active.window.moveTop();void poll();},5000);
- main.once('closed',()=>{disposed=true;abort?.abort();finish();clearInterval(interval);ipcMain.removeListener('advertising:context',onContext);ipcMain.removeListener('advertising:ready',onReady);ipcMain.removeListener('advertising:action',onAction);});
+ main.once('closed',()=>{disposed=true;abort?.abort();finish();clearInterval(interval);ipcMain.removeListener('advertising:listening',onListening);ipcMain.removeListener('advertising:context',onContext);ipcMain.removeListener('advertising:ready',onReady);ipcMain.removeListener('advertising:action',onAction);});
 }
