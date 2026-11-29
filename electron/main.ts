@@ -113,7 +113,11 @@ function createMainWindow() {
         },
     });
     loadInto(mainWindow, '/');
-    installAdvertising(mainWindow, path.join(__dirname, 'preload.js'), loadInto, () => getDeviceInfo(store), APP_USER_AGENT);
+    installAdvertising(mainWindow, path.join(__dirname, 'preload.js'), loadInto, () => getDeviceInfo(store), APP_USER_AGENT, () => {
+        // Reklam kapanınca yerel video yüzeyinin sınırlarını yeniden uygula.
+        lastBoundsStr = '';
+        syncVideoBounds();
+    });
 
     mainWindow.on('ready-to-show', () => {
         mainWindow?.show();
