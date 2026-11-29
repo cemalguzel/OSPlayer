@@ -34,14 +34,16 @@ function buildLibmpv({prefix,work},run=execFileSync){
  invoke(path.join(venv,'bin/python'),['-m','pip','install','meson==1.7.2','ninja==1.11.1.3']);
  const sdk=run('xcrun',['--sdk','macosx','--show-sdk-path'],{encoding:'utf8'}).trim();
  const env={...process.env,MACOSX_DEPLOYMENT_TARGET:'13.0',SDKROOT:sdk,
-  CC:'clang',CXX:'clang++',CFLAGS:'-mmacosx-version-min=13.0',CXXFLAGS:'-mmacosx-version-min=13.0',LDFLAGS:'-mmacosx-version-min=13.0',
+  CC:'clang',CXX:'clang++',OBJC:'clang',CFLAGS:'-mmacosx-version-min=13.0',CXXFLAGS:'-mmacosx-version-min=13.0',OBJCFLAGS:'-mmacosx-version-min=13.0',LDFLAGS:'-mmacosx-version-min=13.0',
   PATH:path.join(venv,'bin')+path.delimiter+process.env.PATH,
   PKG_CONFIG_PATH:[path.join(prefix,'lib/pkgconfig'),path.join(prefix,'share/pkgconfig')].join(path.delimiter),
   PKG_CONFIG_LIBDIR:[path.join(prefix,'lib/pkgconfig'),path.join(prefix,'share/pkgconfig')].join(path.delimiter)};
  verifyDependencies(prefix,env,run);
  const meson=path.join(venv,'bin/meson');
  invoke(meson,['setup',build,source,'--prefix='+prefix,'--libdir=lib','--buildtype=release','--wrap-mode=nodownload',
-  '-Dauto_features=disabled','-Dlibmpv=true','-Dcplayer=false','-Dcocoa=enabled','-Dcoreaudio=enabled','-Dgl=enabled','-Dgl-cocoa=enabled','-Dvideotoolbox-gl=enabled','-Dswift-build=disabled','-Dbuild-date=false','-Db_lundef=true'],{env});
+  '-Dauto_features=disabled','-Dlibmpv=true','-Dcplayer=false','-Dcocoa=enabled','-Dcoreaudio=enabled','-Dgl=enabled','-Dgl-cocoa=enabled','-Dvideotoolbox-gl=enabled',
+  // Cocoa pano bileşeni, Swift'in ürettiği osdep/mac/swift.h başlığını kullanır.
+  '-Dswift-build=enabled','-Dswift-flags=-target '+(process.arch==='arm64'?'arm64':'x86_64')+'-apple-macosx13.0','-Dbuild-date=false','-Db_lundef=true'],{env});
  invoke(meson,['compile','-C',build],{env});
  // Eski paketin aynı sürüm numaralı dosyasını/simgesel bağlantılarını da kaldır.
  for(const name of fs.readdirSync(path.join(prefix,'lib'))) if(/^libmpv(?:\..*)?\.dylib$/.test(name)) fs.rmSync(path.join(prefix,'lib',name));
