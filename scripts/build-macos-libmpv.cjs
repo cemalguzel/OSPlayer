@@ -21,6 +21,18 @@ function verifyDependencies(prefix,env,run=execFileSync){
   }
  }
 }
+function isolateSwiftHeaders(source){
+ const file=path.join(source,'osdep/mac/meson.build');
+ let text=fs.readFileSync(file,'utf8');
+ // Yalnız doğrulanmış kaynak arşivinin iki bağımlılık arama yolunu değiştir.
+ // Clang, -idirafter yollarını SDK sistem başlıklarından sonra arar.
+ for(const dependency of ['libplacebo','libavutil']){
+  const original="'-I' + "+dependency+".get_variable('includedir'";
+  if(text.split(original).length!==2) throw Error('MPV Swift başlık kuralı beklenen biçimde değil: '+dependency);
+  text=text.replace(original,"'-Xcc', '-idirafter', '-Xcc', "+dependency+".get_variable('includedir'");
+ }
+ fs.writeFileSync(file,text);
+}
 function buildLibmpv({prefix,work},run=execFileSync){
  if(process.platform!=='darwin') throw Error('MPV kaynak derlemesi macOS/Xcode gerektirir.');
  const archive=path.join(work,'mpv-source.tar.gz'),source=path.join(work,'mpv-'+version),build=path.join(work,'mpv-source-build'),venv=path.join(work,'mpv-build-venv');
@@ -29,6 +41,7 @@ function buildLibmpv({prefix,work},run=execFileSync){
  if(crypto.createHash('sha256').update(fs.readFileSync(archive)).digest('hex')!==sha256) throw Error('MPV kaynak SHA-256 doğrulaması başarısız.');
  fs.rmSync(source,{recursive:true,force:true});fs.rmSync(build,{recursive:true,force:true});
  invoke('tar',['-xzf',archive,'-C',work]);
+ isolateSwiftHeaders(source);
  // Araçlar yalnız proje içindeki sanal ortama kurulur.
  invoke('python3',['-m','venv',venv]);
  invoke(path.join(venv,'bin/python'),['-m','pip','install','meson==1.7.2','ninja==1.11.1.3']);
@@ -53,4 +66,4 @@ function buildLibmpv({prefix,work},run=execFileSync){
  verifySymbols(run('nm',['-arch',process.arch==='arm64'?'arm64':'x86_64',library],{encoding:'utf8'}));
  fs.writeFileSync(path.join(work,'mpv-source-build.json'),JSON.stringify({version,sha256,architecture:process.arch,deploymentTarget:'13.0',library},null,2)+'\n');
 }
-module.exports={buildLibmpv,verifySymbols,verifyDependencies};
+module.exports={buildLibmpv,verifySymbols,verifyDependencies,isolateSwiftHeaders};
