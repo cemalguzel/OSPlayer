@@ -1,4 +1,5 @@
 /** Panelin schema_version=1 reklam sözleşmesi. */
+export const TICKER_HEIGHT = 64;
 export const PANEL_BASE = 'https://osplayer.com.tr';
 export interface Ad {
  title?: string; id: number; version: number; delivery_id: string; type: 'ticker'|'bottom'|'center'|'video';
@@ -18,14 +19,14 @@ export function eligible(ad: Ad, context: AdContext, now=Date.now()) {
 export function mediaBounds(ad: Ad, area: {x:number;y:number;width:number;height:number}) {
  const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
  const full=ad.position==='bottom_full'||ad.type==='bottom'&&!ad.position;
- let width=area.width, height=Math.min(64,area.height);
+ let width=area.width, height=Math.min(TICKER_HEIGHT,area.height);
  if(ad.type!=='ticker') {
  const iw=Math.max(1,Number(ad.media_width)||640),ih=Math.max(1,Number(ad.media_height)||360);
  let scale=full?area.width/iw:Math.min(area.width*clamp(Number(ad.width_percent)||40,1,100)/100/iw,area.height*clamp(Number(ad.height_percent)||60,1,100)/100/ih);
  if(!full&&ad.sizing_mode==='natural')scale=Math.min(1,scale);
  scale=Math.min(scale,area.height/ih);width=Math.round(iw*scale);height=Math.round(ih*scale);
  }
- const pos=ad.type==='ticker'?'bottom_full':ad.position??'center';
+ const pos=ad.type==='ticker'?'bottom_full':ad.position??(ad.type==='bottom'?'bottom_full':'center');
  const x=pos.includes('left')?area.x:pos.includes('right')?area.x+area.width-width:area.x+(area.width-width)/2;
  const y=pos.includes('top')?area.y:pos.includes('bottom')?area.y+area.height-height:area.y+(area.height-height)/2;
  return {x:Math.round(x),y:Math.round(y),width:Math.max(1,width),height:Math.max(1,height)};
