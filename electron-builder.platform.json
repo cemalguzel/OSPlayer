@@ -25,12 +25,18 @@
     ],
     "category": "public.app-category.entertainment",
     "artifactName": "OSPlayer_V1.dmg",
-    "identity": null,
     "icon": "buildResources/icon.icns",
-    "minimumSystemVersion": "13.0"
+    "minimumSystemVersion": "13.0",
+    "type": "distribution",
+    "hardenedRuntime": true,
+    "entitlements": "buildResources/entitlements.mac.plist",
+    "entitlementsInherit": "buildResources/entitlements.mac.plist",
+    "notarize": false
   },
   "asarUnpack": [
     "**/*.node"
   ],
-  "afterPack": "scripts/bundle-macos.cjs"
+  "afterPack": "scripts/bundle-macos.cjs",
+  "forceCodeSigning": true,
+  "afterSign": "scripts/notarize-macos.cjs"
 }
