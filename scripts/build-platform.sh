@@ -11,6 +11,7 @@ if [ "$platform" != "mac" ]; then
  exit 1
 fi
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+node scripts/notarize-macos.cjs --preflight
 node scripts/prepare-macos-mpv.cjs
 case "$(node -p process.arch)" in
  arm64) mpv_platform=osx-arm64 ;;
@@ -36,3 +37,5 @@ node scripts/smoke-macos-mpv.cjs
 node node_modules/electron-builder/out/cli/cli.js --config electron-builder.platform.json --"$platform" --"$(node -p process.arch)" --publish never
 
 node scripts/verify-packaged-mpv.cjs
+
+node scripts/notarize-macos.cjs --verify-release
